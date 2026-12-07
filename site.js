@@ -127,6 +127,7 @@
     if (motionBtn) {
       motionBtn.hidden = !animated;
       motionBtn.setAttribute('aria-label', 'Pause animation');
+      motionBtn.setAttribute('aria-pressed', 'false');
       motionBtn.title = 'Pause animation';
       if (motionIcon) motionIcon.setAttribute('href', '#pause');
     }
@@ -158,6 +159,7 @@
       paused = !paused;
       const label = paused ? 'Resume animation' : 'Pause animation';
       motionBtn.setAttribute('aria-label', label);
+      motionBtn.setAttribute('aria-pressed', paused ? 'true' : 'false');
       motionBtn.title = label;
       if (motionIcon) motionIcon.setAttribute('href', paused ? '#play' : '#pause');
       schedule();
