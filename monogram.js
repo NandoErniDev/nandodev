@@ -9,11 +9,11 @@ function createMonogram(canvas, makeLayer) {
   (function paintSprite() {
     const s = sprite.getContext('2d');
     const g = s.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0.0, 'rgba(255,255,255,0.5)');
-    g.addColorStop(0.3, 'rgba(250,252,255,0.42)');
-    g.addColorStop(0.55, 'rgba(236,242,248,0.2)');
-    g.addColorStop(0.78, 'rgba(214,222,232,0.06)');
-    g.addColorStop(0.92, 'rgba(200,210,220,0.015)');
+    g.addColorStop(0.0, 'rgba(255,255,255,0.82)');
+    g.addColorStop(0.25, 'rgba(250,252,255,0.55)');
+    g.addColorStop(0.5, 'rgba(236,242,248,0.16)');
+    g.addColorStop(0.75, 'rgba(214,222,232,0.04)');
+    g.addColorStop(0.9, 'rgba(200,210,220,0.01)');
     g.addColorStop(1.0, 'rgba(196,206,218,0)');
     s.fillStyle = g;
     s.beginPath();
@@ -27,7 +27,7 @@ function createMonogram(canvas, makeLayer) {
   const BANDS = 22;
   const LIGHT_X = -0.56;
   const LIGHT_Y = -0.83;
-  const DUST_COUNT = 1800;
+  const DUST_COUNT = 2500;
 
   let bands = [];
   let flares = [];
@@ -132,7 +132,7 @@ function createMonogram(canvas, makeLayer) {
     const EX = 0.05;
     const EY = 0.044;
     const step = 3;
-    const keep = 0.62;
+    const keep = 0.34;
 
     const add = (g) => {
       const band = Math.max(0, Math.min(BANDS - 1, Math.round(g.v * (BANDS - 1))));
@@ -175,8 +175,8 @@ function createMonogram(canvas, makeLayer) {
         }
 
         const base = (0.09 + 0.7 * light) * brush + 0.58 * rim + 0.9 * spec * (0.35 + rand() * 0.65);
-        // Soft, dim grains that accumulate into mid-tone metal instead of
-        // reading as isolated white dots.
+        // Dim grains that accumulate into metal instead of reading as
+        // isolated white dots.
         const value = Math.min(1, Math.max(0.03, base + rand() * 0.12)) * 0.72;
         const size = (0.0022 + Math.pow(rand(), 2.2) * 0.005) * (0.8 + 0.95 * light);
         const angle = Math.atan2(ny - ink.cy, nx - ink.cx) + (rand() - 0.5) * 1.4;
@@ -214,7 +214,7 @@ function createMonogram(canvas, makeLayer) {
     for (let h = 0; h < hotspots.length; h++) {
       const hx = hotspots[h][0];
       const hy = hotspots[h][1];
-      const count = 170 + Math.round(rand() * 90);
+      const count = 110 + Math.round(rand() * 60);
       for (let i = 0; i < count; i++) {
         const spread = 0.012 + rand() * 0.04;
         const gx = hx + (rand() + rand() - 1) * spread;
@@ -243,7 +243,7 @@ function createMonogram(canvas, makeLayer) {
       const bright = rand() > 0.978;
       let dx;
       let dy;
-      if (rand() < 0.62) {
+      if (rand() < 0.45) {
         const angle = rand() * Math.PI * 2;
         const radius = Math.pow(rand(), 0.7) * 0.42;
         dx = ink.cx + Math.cos(angle) * radius * 0.92;
@@ -317,7 +317,7 @@ function createMonogram(canvas, makeLayer) {
 
     const narrow = w < 700;
     const maxW = (narrow ? 0.84 : 0.44) * w;
-    const fit = narrow ? 0.6 : 0.68;
+    const fit = narrow ? 0.54 : 0.68;
     const scale = Math.min((h * fit) / ink.h, maxW / ink.w) * (1 + 0.1 * p);
     const cx = w / 2 - ink.cx * scale + (px || 0) * (narrow ? 6 : 14);
     const cy = h / 2 - ink.cy * scale + (py || 0) * (narrow ? 4 : 10) - p * h * 0.16;
@@ -343,21 +343,6 @@ function createMonogram(canvas, makeLayer) {
         project(g, view, scale, cx, cy, spread);
         const size = Math.max(0.7, point.size);
         ctx.drawImage(sprite, point.x - size / 2, point.y - size / 2, size, size);
-      }
-    }
-
-    // A cheap bloom: the hottest grains spill a soft halo over their
-    // neighbours, which is what makes the metal glow instead of sparkle.
-    const bloomFrom = Math.floor(BANDS * 0.68);
-    for (let b = bloomFrom; b < BANDS; b++) {
-      const list = bands[b];
-      if (!list.length) continue;
-      ctx.globalAlpha = 0.1 * fade;
-      for (let i = 0; i < list.length; i++) {
-        const g = list[i];
-        project(g, view, scale, cx, cy, spread);
-        const halo = point.size * 3.6;
-        ctx.drawImage(sprite, point.x - halo / 2, point.y - halo / 2, halo, halo);
       }
     }
 
