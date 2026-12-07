@@ -9,11 +9,11 @@ function createMonogram(canvas, makeLayer) {
   (function paintSprite() {
     const s = sprite.getContext('2d');
     const g = s.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0.0, 'rgba(255,255,255,0.72)');
-    g.addColorStop(0.22, 'rgba(250,252,255,0.5)');
-    g.addColorStop(0.45, 'rgba(236,242,248,0.22)');
-    g.addColorStop(0.7, 'rgba(214,222,232,0.07)');
-    g.addColorStop(0.88, 'rgba(200,210,220,0.02)');
+    g.addColorStop(0.0, 'rgba(255,255,255,0.5)');
+    g.addColorStop(0.3, 'rgba(250,252,255,0.42)');
+    g.addColorStop(0.55, 'rgba(236,242,248,0.2)');
+    g.addColorStop(0.78, 'rgba(214,222,232,0.06)');
+    g.addColorStop(0.92, 'rgba(200,210,220,0.015)');
     g.addColorStop(1.0, 'rgba(196,206,218,0)');
     s.fillStyle = g;
     s.beginPath();
@@ -132,7 +132,7 @@ function createMonogram(canvas, makeLayer) {
     const EX = 0.05;
     const EY = 0.044;
     const step = 3;
-    const keep = 0.38;
+    const keep = 0.62;
 
     const add = (g) => {
       const band = Math.max(0, Math.min(BANDS - 1, Math.round(g.v * (BANDS - 1))));
@@ -178,7 +178,7 @@ function createMonogram(canvas, makeLayer) {
         // Soft, dim grains that accumulate into mid-tone metal instead of
         // reading as isolated white dots.
         const value = Math.min(1, Math.max(0.03, base + rand() * 0.12)) * 0.72;
-        const size = (0.0016 + Math.pow(rand(), 2.2) * 0.0042) * (0.8 + 0.95 * light);
+        const size = (0.0022 + Math.pow(rand(), 2.2) * 0.005) * (0.8 + 0.95 * light);
         const angle = Math.atan2(ny - ink.cy, nx - ink.cx) + (rand() - 0.5) * 1.4;
         const speed = 0.3 + rand() * 1.1;
 
@@ -227,8 +227,8 @@ function createMonogram(canvas, makeLayer) {
           x: gx,
           y: gy,
           z: (rand() - 0.5) * 0.03,
-          v: 0.8 + rand() * 0.2,
-          s: 0.0016 + Math.pow(rand(), 1.6) * 0.0044,
+          v: 0.62 + rand() * 0.22,
+          s: 0.002 + Math.pow(rand(), 1.6) * 0.0052,
           ax: Math.cos(angle),
           ay: Math.sin(angle),
           sp: 0.3 + rand() * 0.9
@@ -337,7 +337,7 @@ function createMonogram(canvas, makeLayer) {
     for (let b = 0; b < BANDS; b++) {
       const list = bands[b];
       if (!list.length) continue;
-      ctx.globalAlpha = Math.min(1, Math.pow((b + 0.8) / BANDS, 0.8) * fade * shimmer);
+      ctx.globalAlpha = Math.min(1, Math.pow((b + 0.8) / BANDS, 0.64) * fade * shimmer);
       for (let i = 0; i < list.length; i++) {
         const g = list[i];
         project(g, view, scale, cx, cy, spread);
@@ -352,7 +352,7 @@ function createMonogram(canvas, makeLayer) {
     for (let b = bloomFrom; b < BANDS; b++) {
       const list = bands[b];
       if (!list.length) continue;
-      ctx.globalAlpha = 0.07 * fade;
+      ctx.globalAlpha = 0.1 * fade;
       for (let i = 0; i < list.length; i++) {
         const g = list[i];
         project(g, view, scale, cx, cy, spread);
@@ -367,8 +367,8 @@ function createMonogram(canvas, makeLayer) {
       project(g, view, scale, cx, cy, spread);
       ctx.globalAlpha = Math.min(1, g.v * fade * 0.9);
       ctx.drawImage(sprite, point.x - point.size / 2, point.y - point.size / 2, point.size, point.size);
-      const halo = point.size * 3.4;
-      ctx.globalAlpha = Math.min(1, g.v * fade * 0.16);
+      const halo = point.size * 3.6;
+      ctx.globalAlpha = Math.min(1, g.v * fade * 0.2);
       ctx.drawImage(sprite, point.x - halo / 2, point.y - halo / 2, halo, halo);
     }
 
