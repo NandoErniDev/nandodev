@@ -241,7 +241,7 @@ function createMonogram(canvas, makeLayer) {
       dust.push({
         x: rand(),
         y: rand(),
-        v: bright ? 0.5 + rand() * 0.45 : 0.05 + rand() * 0.32,
+        v: bright ? 0.55 + rand() * 0.4 : 0.12 + rand() * 0.34,
         r: bright ? 1.5 + rand() * 1.8 : 0.5 + rand() * 1.2
       });
     }
@@ -288,7 +288,9 @@ function createMonogram(canvas, makeLayer) {
     const p = Math.min(1, Math.max(0, progress || 0));
 
     if (dustLayer) {
-      ctx.globalAlpha = (1 - p * 0.18) * (0.82 + 0.18 * Math.sin(elapsed * 0.9));
+      // The dust carries the transition, so it keeps its brightness as the
+      // metal dissolves; only the faintest breathing pulse is left.
+      ctx.globalAlpha = 0.92 + 0.08 * Math.sin(elapsed * 0.9);
       ctx.drawImage(dustLayer, 0, 0, w, h);
     }
 
