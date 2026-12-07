@@ -31,6 +31,7 @@
   let aimY = 0;
   let elapsed = 0;
   let previous = 0;
+  let lastDraw = 0;
   let paused = false;
   let animated = false;
   let inView = true;
@@ -77,9 +78,12 @@
       Math.abs(aimX - px) > 0.002 ||
       Math.abs(aimY - py) > 0.002;
     if (!paused) elapsed += dt;
-    scene.draw(progress, elapsed, px, py);
-    if (!paused || settling) schedule();
-    else previous = 0;
+    // Full frame rate while the scene moves; a calm 30 fps while it breathes.
+    if (settling || now - lastDraw >= 32) {
+      scene.draw(progress, elapsed, px, py);
+      lastDraw = now;
+    }
+    schedule();
   }
 
   function updateScroll() {
@@ -118,7 +122,13 @@
     if (!screen || !canvas) return;
     animated = !reduced.matches;
     root.classList.toggle('js-motion', animated);
-    if (motionBtn) motionBtn.hidden = !animated;
+    paused = false;
+    if (motionBtn) {
+      motionBtn.hidden = !animated;
+      motionBtn.setAttribute('aria-label', 'Pause animation');
+      motionBtn.title = 'Pause animation';
+      if (motionIcon) motionIcon.setAttribute('href', '#pause');
+    }
     if (!scene) scene = createMonogram(canvas, makeLayer);
     canvas.hidden = false;
     if (!animated) {
@@ -205,6 +215,7 @@
   });
   reduced.addEventListener('change', setMotion);
 
+  header();
   setMotion();
 
   if (document.fonts && document.fonts.ready) {
