@@ -105,17 +105,27 @@ const POSTS = {
   const article = document.querySelector('[data-post]');
   if (!article) return;
   const slug = new URLSearchParams(window.location.search).get('p') || 'decode';
-  const post = POSTS[slug] || POSTS.decode;
-
-  document.title = post.title + ' — Nando Erni';
-  const description = document.querySelector('meta[name="description"]');
-  if (description) description.setAttribute('content', post.dek);
+  const post = Object.prototype.hasOwnProperty.call(POSTS, slug) ? POSTS[slug] : null;
 
   const category = article.querySelector('[data-post-cat]');
   const time = article.querySelector('[data-post-date]');
   const title = article.querySelector('[data-post-title]');
   const dek = article.querySelector('[data-post-dek]');
   const body = article.querySelector('[data-post-body]');
+
+  if (!post) {
+    document.title = 'Post not found — Nando Erni';
+    if (category) category.textContent = 'Archive';
+    if (time) time.hidden = true;
+    if (title) title.textContent = 'That post does not exist';
+    if (dek) dek.textContent = 'The link may be old, or the address may have a typo.';
+    if (body) body.textContent = '';
+    return;
+  }
+
+  document.title = post.title + ' — Nando Erni';
+  const description = document.querySelector('meta[name="description"]');
+  if (description) description.setAttribute('content', post.dek);
 
   if (category) category.textContent = post.category;
   if (time) {
