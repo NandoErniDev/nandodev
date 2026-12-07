@@ -26,7 +26,7 @@ function createMonogram(canvas, makeLayer) {
   const BANDS = 22;
   const LIGHT_X = -0.56;
   const LIGHT_Y = -0.83;
-  const DUST_COUNT = 2600;
+  const DUST_COUNT = 9000;
 
   let bands = [];
   let flares = [];
@@ -237,12 +237,12 @@ function createMonogram(canvas, makeLayer) {
     // Ambient dust: the screen is never quite empty.
     dust = [];
     for (let i = 0; i < DUST_COUNT; i++) {
-      const bright = rand() > 0.972;
+      const bright = rand() > 0.975;
       dust.push({
         x: rand(),
         y: rand(),
-        v: bright ? 0.55 + rand() * 0.4 : 0.12 + rand() * 0.34,
-        r: bright ? 1.5 + rand() * 1.8 : 0.5 + rand() * 1.2
+        v: bright ? 0.55 + rand() * 0.4 : 0.1 + rand() * 0.34,
+        r: bright ? 1.5 + rand() * 1.9 : 0.5 + rand() * 1.1
       });
     }
 
