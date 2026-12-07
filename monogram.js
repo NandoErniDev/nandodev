@@ -1,8 +1,8 @@
 'use strict';
 /* A monumental initial rebuilt as brushed metal: a fine point cloud sampled
    from the glyph, with depth, a lit bevel, a darker cast face, specular
-   clusters and ambient dust. The grains sit in 3D, so the mark tilts with the
-   pointer and dissolves as the page scrolls. */
+   clusters and a starfield of ambient dust. The grains sit in 3D, so the mark
+   tilts with the pointer and dissolves as the page scrolls. */
 function createMonogram(canvas, makeLayer) {
   const ctx = canvas.getContext('2d');
   const sprite = makeLayer(64, 64);
@@ -26,13 +26,13 @@ function createMonogram(canvas, makeLayer) {
   const BANDS = 22;
   const LIGHT_X = -0.56;
   const LIGHT_Y = -0.83;
+  const DUST_COUNT = 2600;
 
   let bands = [];
-  let flarePoints = [];
+  let flares = [];
   let dust = [];
-  let dustBands = [];
-  let grainCount = 0;
   let ink = { x0: -0.4, x1: 0.4, y0: -0.4, y1: 0.4, w: 0.8, h: 0.8, cx: 0, cy: 0 };
+  let dustLayer = null;
   let w = 0;
   let h = 0;
   let dpr = 1;
@@ -52,6 +52,23 @@ function createMonogram(canvas, makeLayer) {
     [-0.2, 0.3],
     [0.02, -0.32]
   ];
+
+  // Shared scratch for the 3D projector: no allocation per grain.
+  const point = { x: 0, y: 0, size: 0 };
+
+  function project(g, view, scale, cx, cy, spread) {
+    const X = g.x + g.ax * g.sp * spread * 0.16;
+    const Y = g.y + g.ay * g.sp * spread * 0.16;
+    const Z = g.z - spread * 0.02;
+    const X1 = X * view.cy + Z * view.sy;
+    const Z1 = -X * view.sy + Z * view.cy;
+    const Y1 = Y * view.cp - Z1 * view.sp;
+    const Z2 = Y * view.sp + Z1 * view.cp;
+    const persp = view.f / (view.f - Z2);
+    point.x = cx + X1 * scale * persp;
+    point.y = cy + Y1 * scale * persp;
+    point.size = g.s * scale * persp;
+  }
 
   function build() {
     const probe = document.createElement('canvas').getContext('2d');
@@ -110,7 +127,6 @@ function createMonogram(canvas, makeLayer) {
 
     bands = [];
     for (let b = 0; b < BANDS; b++) bands.push([]);
-    grainCount = 0;
 
     const EX = 0.05;
     const EY = 0.044;
@@ -120,7 +136,6 @@ function createMonogram(canvas, makeLayer) {
     const add = (g) => {
       const band = Math.max(0, Math.min(BANDS - 1, Math.round(g.v * (BANDS - 1))));
       bands[band].push(g);
-      grainCount++;
     };
 
     for (let y = 0; y < H; y += step) {
@@ -173,8 +188,7 @@ function createMonogram(canvas, makeLayer) {
           s: size,
           ax: Math.cos(angle),
           ay: Math.sin(angle),
-          sp: speed,
-          ph: rand() * Math.PI * 2
+          sp: speed
         });
 
         if (rim > 0 && rand() < 0.85) {
@@ -187,15 +201,14 @@ function createMonogram(canvas, makeLayer) {
             s: size * (0.7 + rand() * 0.45),
             ax: Math.cos(angle),
             ay: Math.sin(angle),
-            sp: speed * 0.75,
-            ph: rand() * Math.PI * 2
+            sp: speed * 0.75
           });
         }
       }
     }
 
     // Flares: the tight, hot highlights that make the metal read.
-    flarePoints = [];
+    flares = [];
     for (let h = 0; h < hotspots.length; h++) {
       const hx = hotspots[h][0];
       const hy = hotspots[h][1];
@@ -208,7 +221,7 @@ function createMonogram(canvas, makeLayer) {
         const py = Math.round(halfY + gy * EM);
         if (alphaAt(px, py) < 0.55) continue;
         const angle = Math.atan2(gy - ink.cy, gx - ink.cx) + (rand() - 0.5) * 1.4;
-        flarePoints.push({
+        flares.push({
           x: gx,
           y: gy,
           z: (rand() - 0.5) * 0.03,
@@ -216,33 +229,44 @@ function createMonogram(canvas, makeLayer) {
           s: 0.0016 + Math.pow(rand(), 1.6) * 0.0044,
           ax: Math.cos(angle),
           ay: Math.sin(angle),
-          sp: 0.3 + rand() * 0.9,
-          ph: rand() * Math.PI * 2
+          sp: 0.3 + rand() * 0.9
         });
       }
     }
 
     // Ambient dust: the screen is never quite empty.
     dust = [];
-    dustBands = [];
-    for (let b = 0; b < 6; b++) dustBands.push([]);
-    for (let i = 0; i < 470; i++) {
+    for (let i = 0; i < DUST_COUNT; i++) {
       const bright = rand() > 0.972;
-      const v = bright ? 0.55 + rand() * 0.4 : 0.05 + rand() * 0.3;
-      const g = {
+      dust.push({
         x: rand(),
         y: rand(),
-        v: v,
-        r: bright ? 1.6 + rand() * 1.5 : 0.5 + rand() * 1.1,
-        ph: rand() * Math.PI * 2,
-        sp: 0.6 + rand() * 1.6
-      };
-      dust.push(g);
-      const band = Math.max(0, Math.min(5, Math.round(v * 5)));
-      dustBands[band].push(g);
+        v: bright ? 0.5 + rand() * 0.45 : 0.05 + rand() * 0.32,
+        r: bright ? 1.5 + rand() * 1.8 : 0.5 + rand() * 1.2
+      });
     }
 
     built = true;
+  }
+
+  // The dust is static, so it is painted once per size into its own layer and
+  // then composited with a single draw per frame.
+  function bakeDust() {
+    if (!built || !w || !h) return;
+    dustLayer = makeLayer(Math.round(w * dpr), Math.round(h * dpr));
+    const dctx = dustLayer.getContext('2d');
+    dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    dctx.clearRect(0, 0, w, h);
+    dctx.globalCompositeOperation = 'lighter';
+    const zoom = w < 700 ? 1 : 1.15;
+    for (let i = 0; i < dust.length; i++) {
+      const g = dust[i];
+      const size = g.r * zoom;
+      dctx.globalAlpha = Math.min(1, g.v);
+      dctx.drawImage(sprite, g.x * w - size / 2, g.y * h - size / 2, size, size);
+    }
+    dctx.globalAlpha = 1;
+    dctx.globalCompositeOperation = 'source-over';
   }
 
   function resize(nextW, nextH, nextDpr) {
@@ -252,6 +276,7 @@ function createMonogram(canvas, makeLayer) {
     canvas.width = Math.max(1, Math.round(w * dpr));
     canvas.height = Math.max(1, Math.round(h * dpr));
     if (!built) build();
+    bakeDust();
   }
 
   function draw(progress, elapsed, px, py) {
@@ -262,18 +287,9 @@ function createMonogram(canvas, makeLayer) {
 
     const p = Math.min(1, Math.max(0, progress || 0));
 
-    // Dust stays behind the mark and survives the scroll.
-    const dustFade = (0.9 - p * 0.45) * (0.72 + 0.28 * Math.sin(elapsed * 0.9));
-    const zoom = w < 700 ? 1 : 1.15;
-    for (let b = 0; b < dustBands.length; b++) {
-      const list = dustBands[b];
-      if (!list.length) continue;
-      ctx.globalAlpha = ((b + 0.6) / 6) * dustFade * 0.55;
-      for (let i = 0; i < list.length; i++) {
-        const g = list[i];
-        const size = g.r * zoom;
-        ctx.drawImage(sprite, g.x * w - size / 2, g.y * h - size / 2, size, size);
-      }
+    if (dustLayer) {
+      ctx.globalAlpha = (1 - p * 0.18) * (0.82 + 0.18 * Math.sin(elapsed * 0.9));
+      ctx.drawImage(dustLayer, 0, 0, w, h);
     }
 
     const fade = Math.max(0, 1 - p * 2.2);
@@ -285,17 +301,19 @@ function createMonogram(canvas, makeLayer) {
 
     const narrow = w < 700;
     const maxW = (narrow ? 0.84 : 0.44) * w;
-    const scale = Math.min((h * 0.78) / ink.h, maxW / ink.w) * (1 + 0.1 * p);
+    const scale = Math.min((h * 0.68) / ink.h, maxW / ink.w) * (1 + 0.1 * p);
     const cx = w / 2 - ink.cx * scale + (px || 0) * (narrow ? 6 : 14);
     const cy = h / 2 - ink.cy * scale + (py || 0) * (narrow ? 4 : 10) - p * h * 0.16;
 
     const yaw = (px || 0) * 0.2 + p * 0.4;
     const pitch = -(py || 0) * 0.13 - p * 0.05;
-    const cyaw = Math.cos(yaw);
-    const syaw = Math.sin(yaw);
-    const cpit = Math.cos(pitch);
-    const spit = Math.sin(pitch);
-    const focal = 2.9;
+    const view = {
+      cy: Math.cos(yaw),
+      sy: Math.sin(yaw),
+      cp: Math.cos(pitch),
+      sp: Math.sin(pitch),
+      f: 2.9
+    };
     const spread = p * p;
     const shimmer = 0.94 + 0.06 * Math.sin(elapsed * 0.8);
 
@@ -305,42 +323,21 @@ function createMonogram(canvas, makeLayer) {
       ctx.globalAlpha = Math.min(1, Math.pow((b + 0.8) / BANDS, 0.8) * fade * shimmer);
       for (let i = 0; i < list.length; i++) {
         const g = list[i];
-        const X = g.x + g.ax * g.sp * spread * 0.16;
-        const Y = g.y + g.ay * g.sp * spread * 0.16;
-        const Z = g.z - spread * 0.02;
-        const X1 = X * cyaw + Z * syaw;
-        const Z1 = -X * syaw + Z * cyaw;
-        const Y1 = Y * cpit - Z1 * spit;
-        const Z2 = Y * spit + Z1 * cpit;
-        const persp = focal / (focal - Z2);
-        const size = Math.max(0.7, g.s * scale * persp);
-        ctx.drawImage(
-          sprite,
-          cx + X1 * scale * persp - size / 2,
-          cy + Y1 * scale * persp - size / 2,
-          size,
-          size
-        );
+        project(g, view, scale, cx, cy, spread);
+        const size = Math.max(0.7, point.size);
+        ctx.drawImage(sprite, point.x - size / 2, point.y - size / 2, size, size);
       }
     }
 
     // Bloom on top of the hot grains.
-    for (let i = 0; i < flarePoints.length; i++) {
-      const g = flarePoints[i];
-      const X = g.x + g.ax * g.sp * spread * 0.16;
-      const Y = g.y + g.ay * g.sp * spread * 0.16;
-      const Z = g.z - spread * 0.02;
-      const X1 = X * cyaw + Z * syaw;
-      const Z1 = -X * syaw + Z * cyaw;
-      const Y1 = Y * cpit - Z1 * spit;
-      const Z2 = Y * spit + Z1 * cpit;
-      const persp = focal / (focal - Z2);
-      const size = g.s * scale * persp;
+    for (let i = 0; i < flares.length; i++) {
+      const g = flares[i];
+      project(g, view, scale, cx, cy, spread);
       ctx.globalAlpha = Math.min(1, g.v * fade * 0.9);
-      ctx.drawImage(sprite, cx + X1 * scale * persp - size / 2, cy + Y1 * scale * persp - size / 2, size, size);
-      const halo = size * 3.4;
+      ctx.drawImage(sprite, point.x - point.size / 2, point.y - point.size / 2, point.size, point.size);
+      const halo = point.size * 3.4;
       ctx.globalAlpha = Math.min(1, g.v * fade * 0.16);
-      ctx.drawImage(sprite, cx + X1 * scale * persp - halo / 2, cy + Y1 * scale * persp - halo / 2, halo, halo);
+      ctx.drawImage(sprite, point.x - halo / 2, point.y - halo / 2, halo, halo);
     }
 
     ctx.globalAlpha = 1;
@@ -349,12 +346,8 @@ function createMonogram(canvas, makeLayer) {
 
   function rebuild() {
     build();
+    bakeDust();
   }
 
-  return {
-    resize: resize,
-    draw: draw,
-    rebuild: rebuild,
-    count: () => grainCount + dust.length
-  };
+  return { resize: resize, draw: draw, rebuild: rebuild };
 }
