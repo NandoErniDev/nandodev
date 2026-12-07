@@ -79,11 +79,12 @@
       Math.abs(aimY - py) > 0.002;
     if (!paused) elapsed += dt;
     // Full frame rate while the scene moves; a calm 30 fps while it breathes.
-    if (settling || now - lastDraw >= 32) {
+    if (settling || (!paused && now - lastDraw >= 32)) {
       scene.draw(progress, elapsed, px, py);
       lastDraw = now;
     }
-    schedule();
+    if (!paused || settling) schedule();
+    else previous = 0;
   }
 
   function updateScroll() {
