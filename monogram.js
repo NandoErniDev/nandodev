@@ -9,10 +9,11 @@ function createMonogram(canvas, makeLayer) {
   (function paintSprite() {
     const s = sprite.getContext('2d');
     const g = s.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0.0, 'rgba(255,255,255,1)');
-    g.addColorStop(0.34, 'rgba(252,254,255,0.98)');
-    g.addColorStop(0.58, 'rgba(232,240,246,0.34)');
-    g.addColorStop(0.82, 'rgba(206,216,226,0.06)');
+    g.addColorStop(0.0, 'rgba(255,255,255,0.72)');
+    g.addColorStop(0.22, 'rgba(250,252,255,0.5)');
+    g.addColorStop(0.45, 'rgba(236,242,248,0.22)');
+    g.addColorStop(0.7, 'rgba(214,222,232,0.07)');
+    g.addColorStop(0.88, 'rgba(200,210,220,0.02)');
     g.addColorStop(1.0, 'rgba(196,206,218,0)');
     s.fillStyle = g;
     s.beginPath();
@@ -26,7 +27,7 @@ function createMonogram(canvas, makeLayer) {
   const BANDS = 22;
   const LIGHT_X = -0.56;
   const LIGHT_Y = -0.83;
-  const DUST_COUNT = 9000;
+  const DUST_COUNT = 1800;
 
   let bands = [];
   let flares = [];
@@ -174,9 +175,10 @@ function createMonogram(canvas, makeLayer) {
         }
 
         const base = (0.09 + 0.7 * light) * brush + 0.58 * rim + 0.9 * spec * (0.35 + rand() * 0.65);
-        const value = Math.min(1, Math.max(0.04, base + rand() * 0.12));
-        // Grains catch more light where the key light falls, so they bloom there.
-        const size = (0.0011 + Math.pow(rand(), 2.2) * 0.0034) * (0.8 + 0.95 * light);
+        // Soft, dim grains that accumulate into mid-tone metal instead of
+        // reading as isolated white dots.
+        const value = Math.min(1, Math.max(0.03, base + rand() * 0.12)) * 0.72;
+        const size = (0.0016 + Math.pow(rand(), 2.2) * 0.0042) * (0.8 + 0.95 * light);
         const angle = Math.atan2(ny - ink.cy, nx - ink.cx) + (rand() - 0.5) * 1.4;
         const speed = 0.3 + rand() * 1.1;
 
@@ -194,8 +196,8 @@ function createMonogram(canvas, makeLayer) {
         if (rim > 0 && rand() < 0.85) {
           const k = 0.3 + rand() * 0.7;
           add({
-            x: nx + EX * k + rimX * 0.004,
-            y: ny + EY * k + rimY * 0.004,
+            x: nx + EX * k + rimX * (0.004 + rand() * 0.011),
+            y: ny + EY * k + rimY * (0.004 + rand() * 0.011),
             z: -0.04 - rand() * 0.05,
             v: value * (0.3 + rand() * 0.24),
             s: size * (0.7 + rand() * 0.45),
@@ -234,15 +236,27 @@ function createMonogram(canvas, makeLayer) {
       }
     }
 
-    // Ambient dust: the screen is never quite empty.
+    // Ambient dust: mostly gathered around the mark, with a thin veil across
+    // the rest of the screen.
     dust = [];
     for (let i = 0; i < DUST_COUNT; i++) {
-      const bright = rand() > 0.975;
+      const bright = rand() > 0.978;
+      let dx;
+      let dy;
+      if (rand() < 0.62) {
+        const angle = rand() * Math.PI * 2;
+        const radius = Math.pow(rand(), 0.7) * 0.42;
+        dx = ink.cx + Math.cos(angle) * radius * 0.92;
+        dy = ink.cy + Math.sin(angle) * radius;
+      } else {
+        dx = rand() - 0.5;
+        dy = rand() - 0.5;
+      }
       dust.push({
-        x: rand(),
-        y: rand(),
-        v: bright ? 0.55 + rand() * 0.4 : 0.1 + rand() * 0.34,
-        r: bright ? 1.5 + rand() * 1.9 : 0.5 + rand() * 1.1
+        x: dx + 0.5,
+        y: dy + 0.5,
+        v: bright ? 0.5 + rand() * 0.4 : 0.06 + rand() * 0.24,
+        r: bright ? 1.5 + rand() * 1.7 : 0.5 + rand() * 1.1
       });
     }
 
@@ -303,7 +317,8 @@ function createMonogram(canvas, makeLayer) {
 
     const narrow = w < 700;
     const maxW = (narrow ? 0.84 : 0.44) * w;
-    const scale = Math.min((h * 0.68) / ink.h, maxW / ink.w) * (1 + 0.1 * p);
+    const fit = narrow ? 0.6 : 0.68;
+    const scale = Math.min((h * fit) / ink.h, maxW / ink.w) * (1 + 0.1 * p);
     const cx = w / 2 - ink.cx * scale + (px || 0) * (narrow ? 6 : 14);
     const cy = h / 2 - ink.cy * scale + (py || 0) * (narrow ? 4 : 10) - p * h * 0.16;
 
@@ -328,6 +343,21 @@ function createMonogram(canvas, makeLayer) {
         project(g, view, scale, cx, cy, spread);
         const size = Math.max(0.7, point.size);
         ctx.drawImage(sprite, point.x - size / 2, point.y - size / 2, size, size);
+      }
+    }
+
+    // A cheap bloom: the hottest grains spill a soft halo over their
+    // neighbours, which is what makes the metal glow instead of sparkle.
+    const bloomFrom = Math.floor(BANDS * 0.68);
+    for (let b = bloomFrom; b < BANDS; b++) {
+      const list = bands[b];
+      if (!list.length) continue;
+      ctx.globalAlpha = 0.07 * fade;
+      for (let i = 0; i < list.length; i++) {
+        const g = list[i];
+        project(g, view, scale, cx, cy, spread);
+        const halo = point.size * 3.6;
+        ctx.drawImage(sprite, point.x - halo / 2, point.y - halo / 2, halo, halo);
       }
     }
 
